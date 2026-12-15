@@ -2,20 +2,76 @@
 import KpisInventory from "@/components/Inventory/kpisInventory";
 import InventoryToolBar from "@/components/Inventory/InventoryToolBar";
 import { FileSpreadsheetIcon, Plus } from "lucide-react";
-import { mockInventory } from "@/lib/inventory/mockTableData";
+import { InventoryLot, mockInventory } from "@/lib/inventory/mockTableData";
 import { ChevronRight, Box } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Modal from "@/components/ui/Modal";
 import InventoryForm from "@/components/Inventory/InventoryForm";
+import {
+  getInventoryLots,
+  getEquipmentUnits,
+} from "@/components/Inventory/action";
+import UnitSubTable, {
+  EquipmentUnit,
+} from "@/components/Inventory/components/UnitSubTable";
+import React from "react";
+import { Fragment } from "react";
 
 export default function Inventory() {
   const [isOpen, setIsOpen] = useState(false);
 
+  const [inventoryLots, setInventoryLots] = useState<InventoryLot[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const priorityStyles = {
     Alto: "bg-destructive text-white",
     Medio: "bg-warning text-white",
     Bajo: "bg-succes text-white",
   };
+  const [selectedBatch, setSelectedBatch] = useState<string | null>(null);
+  const [equipmentUnits, setEquipmentUnits] = useState<EquipmentUnit[]>([]);
+  const [isUnitsLoading, setIsUnitsLoading] = useState(false);
+  async function loadInventory() {
+    const result = await getInventoryLots();
+
+    if (!result.success) {
+      console.error(result.message);
+    }
+    setInventoryLots(result.lots);
+  }
+  async function handleToggleUnits(batchId: string) {
+    // Si hacemos clic en el mismo lote, lo cerramos.
+    if (selectedBatch === batchId) {
+      setSelectedBatch(null);
+      setEquipmentUnits([]);
+      return;
+    }
+
+    // Abrimos el lote seleccionado.
+    setSelectedBatch(batchId);
+    setIsUnitsLoading(true);
+    setEquipmentUnits([]);
+
+    // Consultamos sus unidades en Supabase.
+    const result = await getEquipmentUnits(batchId);
+
+    if (!result.success) {
+      console.error(result.message);
+      setIsUnitsLoading(false);
+      return;
+    }
+
+    setEquipmentUnits(result.units);
+    setIsUnitsLoading(false);
+  }
+
+  useEffect(() => {
+    async function initialLoad() {
+      setIsLoading(true);
+      await loadInventory();
+      setIsLoading(false);
+    }
+    initialLoad();
+  }, []);
 
   return (
     <div className="p-density-lg">
@@ -63,86 +119,103 @@ export default function Inventory() {
             </tr>
           </thead>
           <tbody className="w-full min-w-[900px] h-full">
-            {mockInventory.map((inventory) => (
-              <tr
-                className=" border-b border-border transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
-                key={inventory.id}
-              >
-                <td className="align-middle p-density-xl  ">
-                  <div className="flex items-center gap-2">
-                    <ChevronRight className="h-4 w-4" />
-                    <p className="text-sm font-semibold ">
-                      {inventory.lotCode}
+            {inventoryLots.map((inventory) => (
+              <React.Fragment key={inventory.id}>
+                <tr className=" border-b border-border transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted">
+                  <td className="align-middle p-density-xl  ">
+                    <div className="flex items-center gap-2">
+                      <ChevronRight className="h-4 w-4" />
+                      <p className="text-sm font-semibold ">
+                        {inventory.lotCode}
+                      </p>
+                    </div>
+                  </td>
+                  <td className="p-density-xl align-middle has-[[role=checkbox]]:pr-0">
+                    <div>
+                      <p className="font-semibold">
+                        {inventory.equipment.name}
+                      </p>
+
+                      <span
+                        className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs leading-none font-medium ${priorityStyles[inventory.equipment.priority]}`}
+                      >
+                        {inventory.equipment.priority}
+                      </span>
+                    </div>
+                  </td>
+                  <td className="align-middle p-density-xl ">
+                    <p className="text-sm text-muted-foreground">
+                      {inventory.equipment.brand}
                     </p>
-                  </div>
-                </td>
-                <td className="p-density-xl align-middle has-[[role=checkbox]]:pr-0">
-                  <div>
-                    <p className="font-semibold">{inventory.equipment.name}</p>
+                  </td>
+                  <td className="align-middle p-density-xl ">
+                    <p className="text-sm text-muted-foreground">
+                      {inventory.equipment.model}
+                    </p>
+                  </td>
+                  <td className="align-middle p-density-xl ">
+                    <p className="text-sm text-muted-foreground">
+                      {inventory.supplier}
+                    </p>
+                  </td>
+                  <td className="align-middle text-center p-density-xl">
+                    <p className="inline-flex items-center whitespace-nowrap rounded-full px-3 py-2 text-xs leading-none font-bold bg-blue-600 text-white">
+                      {inventory.quantity}
+                    </p>
+                  </td>
+                  <td className="align-middle text-muted-foreground text-sm p-density-xl">
+                    {(() => {
+                      const visibleLocations = inventory.locations.slice(0, 3);
+                      const remaining = inventory.locations.length - 3;
 
-                    <span
-                      className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs leading-none font-medium ${priorityStyles[inventory.equipment.priority]}`}
+                      return (
+                        <>
+                          {visibleLocations.join(", ")}
+                          {remaining > 0 &&
+                            ` +${remaining} ${remaining === 1 ? "nivel" : "niveles"}`}
+                        </>
+                      );
+                    })()}
+                  </td>
+                  <td className="align-middle p-density-xl">
+                    <div className="flex flex-wrap max-h-40  items-center gap-1 overflow-hidden text-xs">
+                      <span className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-1.5 py-0.5">
+                        <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-warning" />
+                        {inventory.status.maintenance} Mantenimiento
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-1.5 py-0.5">
+                        <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-success" />
+                        {inventory.status.operational} Operativo
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-1.5 py-0.5">
+                        <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-destructive" />
+                        {inventory.status.outOfService} F. de Servicio
+                      </span>
+                    </div>
+                  </td>
+                  <td className="align-middle p-density-xl">
+                    <button
+                      className="inline-flex items-center justify-center gap-density-sm whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-9 rounded-md px-density-md cursor-pointer"
+                      onClick={() => handleToggleUnits(inventory.id)}
                     >
-                      {inventory.equipment.priority}
-                    </span>
-                  </div>
-                </td>
-                <td className="align-middle p-density-xl ">
-                  <p className="text-sm text-muted-foreground">
-                    {inventory.equipment.brand}
-                  </p>
-                </td>
-                <td className="align-middle p-density-xl ">
-                  <p className="text-sm text-muted-foreground">
-                    {inventory.equipment.model}
-                  </p>
-                </td>
-                <td className="align-middle p-density-xl ">
-                  <p className="text-sm text-muted-foreground">
-                    {inventory.supplier}
-                  </p>
-                </td>
-                <td className="align-middle text-center p-density-xl">
-                  <p className="inline-flex items-center whitespace-nowrap rounded-full px-3 py-2 text-xs leading-none font-bold bg-blue-600 text-white">
-                    {inventory.quantity}
-                  </p>
-                </td>
-                <td className="align-middle text-muted-foreground text-sm p-density-xl">
-                  {(() => {
-                    const visibleLocations = inventory.locations.slice(0, 3);
-                    const remaining = inventory.locations.length - 3;
-
-                    return (
-                      <>
-                        {visibleLocations.join(", ")}
-                        {remaining > 0 &&
-                          ` +${remaining} ${remaining === 1 ? "nivel" : "niveles"}`}
-                      </>
-                    );
-                  })()}
-                </td>
-                <td className="align-middle p-density-xl">
-                  <div className="flex flex-wrap max-h-40  items-center gap-1 overflow-hidden text-xs">
-                    <span className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-1.5 py-0.5">
-                      <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-warning" />
-                      {inventory.status.maintenance} Mantenimiento
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-1.5 py-0.5">
-                      <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-success" />
-                      {inventory.status.operational} Operativo
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-1.5 py-0.5">
-                      <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-destructive" />
-                      {inventory.status.outOfService} F. de Servicio
-                    </span>
-                  </div>
-                </td>
-                <td className="align-middle p-density-xl">
-                  <button className="inline-flex items-center justify-center gap-density-sm whitespace-nowrap text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-9 rounded-md px-density-md cursor-pointer">
-                    Ver unidades 100
-                  </button>
-                </td>
-              </tr>
+                      {selectedBatch === inventory.id
+                        ? "Ocultar unidades"
+                        : `Ver unidades ${inventory.quantity}`}
+                    </button>
+                  </td>
+                </tr>
+                {selectedBatch === inventory.id && (
+                  <tr>
+                    <td colSpan={9} className="p-4">
+                      {isUnitsLoading ? (
+                        <p>Cargando unidades...</p>
+                      ) : (
+                        <UnitSubTable units={equipmentUnits} />
+                      )}
+                    </td>
+                  </tr>
+                )}
+              </React.Fragment>
             ))}
           </tbody>
         </table>
@@ -153,7 +226,10 @@ export default function Inventory() {
         onClose={() => setIsOpen(false)}
         title="Agregar equipo"
       >
-        <InventoryForm onClose={() => setIsOpen(false)} />
+        <InventoryForm
+          onClose={() => setIsOpen(false)}
+          onSuccess={loadInventory}
+        />
       </Modal>
     </div>
   );

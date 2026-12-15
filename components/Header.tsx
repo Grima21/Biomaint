@@ -8,6 +8,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import LogoutButton from "./LogoutButton";
 
 export default function Header() {
   const [isOpen, setIsOpen] = useState(false);
@@ -80,10 +81,7 @@ export default function Header() {
                   <User className="h-5 w-5 " />
                   <span>Mi perfil</span>
                 </div>
-                <div className="relative flex cursor-default select-none items-center gap-density-sm rounded-sm px-density-sm py-density-xs text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disbale]:pointer-events-none hover:bg-accent ">
-                  <LogOut className="h-5 w-5" />
-                  <span>Cerrar sesión</span>
-                </div>
+                <LogoutButton />
               </div>
             </div>
           )}
