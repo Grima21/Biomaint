@@ -10,6 +10,8 @@ import InventoryForm from "@/components/Inventory/InventoryForm";
 import {
   getInventoryLots,
   getEquipmentUnits,
+  getInventoryStats,
+  type InventoryStats,
 } from "@/components/Inventory/action";
 import UnitSubTable, {
   EquipmentUnit,
@@ -25,18 +27,32 @@ export default function Inventory() {
   const priorityStyles = {
     Alto: "bg-destructive text-white",
     Medio: "bg-warning text-white",
-    Bajo: "bg-succes text-white",
+    Bajo: "bg-success text-white",
   };
   const [selectedBatch, setSelectedBatch] = useState<string | null>(null);
   const [equipmentUnits, setEquipmentUnits] = useState<EquipmentUnit[]>([]);
   const [isUnitsLoading, setIsUnitsLoading] = useState(false);
-  async function loadInventory() {
-    const result = await getInventoryLots();
+  const [inventoryStats, setInventoryStats] = useState<InventoryStats | null>(
+    null,
+  );
 
-    if (!result.success) {
-      console.error(result.message);
+  async function loadInventory() {
+    const [lotsResult, statsResult] = await Promise.all([
+      getInventoryLots(),
+      getInventoryStats(),
+    ]);
+
+    if (!lotsResult.success) {
+      console.error(lotsResult.message);
+    } else {
+      setInventoryLots(lotsResult.lots);
     }
-    setInventoryLots(result.lots);
+
+    if (!statsResult.success) {
+      console.error(statsResult.message);
+    } else {
+      setInventoryStats(statsResult.stats);
+    }
   }
   async function handleToggleUnits(batchId: string) {
     // Si hacemos clic en el mismo lote, lo cerramos.
@@ -98,7 +114,7 @@ export default function Inventory() {
           </button>
         </div>
       </div>
-      <KpisInventory />
+      <KpisInventory stats={inventoryStats} />
       <InventoryToolBar />
 
       <section className="w-full overflow-x-auto h-full rounded-lg border border-border mt-4">

@@ -28,6 +28,7 @@ export default function LoginForm() {
     if (error) {
       setError("Credenciales incorrectas o usuario no autorizado.");
       setLoading(false);
+      console.log(error.message);
       return;
     }
 

@@ -14,6 +14,14 @@ interface EquipmentBatchData {
   quantity: number;
 }
 
+export interface InventoryStats {
+  totalUnits: number;
+  operational: number;
+  maintenance: number;
+  outOfService: number;
+  totalBatches: number;
+}
+
 export async function equipmentBatches(data: EquipmentBatchData) {
   const supabase = await createClient();
 
@@ -264,5 +272,75 @@ export async function getEquipmentUnits(batchId: string) {
   return {
     success: true,
     units,
+  };
+}
+
+export async function getInventoryStats() {
+  const supabase = await createClient();
+
+  const [totalUnits, operational, maintenance, outOfService, totalBatches] =
+    await Promise.all([
+      supabase
+        .from("equipment_units")
+        .select("*", { count: "exact", head: true }),
+
+      supabase
+        .from("equipment_units")
+        .select("*", { count: "exact", head: true })
+        .eq("status", "OPERATIONAL"),
+
+      supabase
+        .from("equipment_units")
+        .select("*", { count: "exact", head: true })
+        .eq("status", "IN_MAINTENANCE"),
+
+      supabase
+        .from("equipment_units")
+        .select("*", { count: "exact", head: true })
+        .eq("status", "OUT_OF_SERVICE"),
+
+      supabase
+        .from("equipment_batches")
+        .select("*", { count: "exact", head: true }),
+    ]);
+  console.log("RESULTADO KPIS:", {
+    totalUnits,
+    operational,
+    maintenance,
+    outOfService,
+    totalBatches,
+  });
+  const errors = [
+    totalUnits.error,
+    operational.error,
+    maintenance.error,
+    outOfService.error,
+    totalBatches.error,
+  ];
+
+  if (errors.some((error) => error !== null)) {
+    console.error(
+      "Error al consultar los KPIs:",
+      errors.find((error) => error !== null)?.message,
+    );
+
+    return {
+      success: false,
+      message: "No se pudieron obtener los indicadores.",
+      stats: null,
+    };
+  }
+
+  const stats: InventoryStats = {
+    totalUnits: totalUnits.count ?? 0,
+    operational: operational.count ?? 0,
+    maintenance: maintenance.count ?? 0,
+    outOfService: outOfService.count ?? 0,
+    totalBatches: totalBatches.count ?? 0,
+  };
+  console.log("STATS FINALES:", stats);
+  return {
+    success: true,
+    stats,
   };
 }
