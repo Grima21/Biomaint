@@ -1,18 +1,7 @@
 "use server";
 
-import type { InventoryLot } from "@/lib/inventory/mockTableData";
 import { createClient } from "@/lib/supabase/server";
-import type { RiskLevel } from "./type";
-
-interface EquipmentBatchData {
-  name: string;
-  brand: string;
-  model: string;
-  provider_id?: string | null;
-  risk_level: RiskLevel;
-  acquired_at: string;
-  quantity: number;
-}
+import type { RiskLevel, InventoryLot, EquipmentBatchInput } from "./type";
 
 export interface InventoryStats {
   totalUnits: number;
@@ -22,7 +11,7 @@ export interface InventoryStats {
   totalBatches: number;
 }
 
-export async function equipmentBatches(data: EquipmentBatchData) {
+export async function equipmentBatches(data: EquipmentBatchInput) {
   const supabase = await createClient();
 
   // 1. Comprobar usuario autenticado
@@ -247,15 +236,41 @@ export async function getEquipmentUnits(batchId: string) {
     .from("equipment_units")
     .select(
       `
-    id,
-    batch_id,
-    inventory_code,
-    serial_number,
-    floor,
-    location_area,
-    status,
-    next_calibration
-    `,
+  id,
+  batch_id,
+  inventory_code,
+  serial_number,
+  floor,
+  location_area,
+  status,
+  last_calibration,
+  next_calibration,
+ room,
+      bed,
+      department_id,
+      equipment_batches!units_batch_hospital_fk (
+        id,
+        batch_code,
+        name,
+        brand,
+        model,
+        risk_level,
+        acquired_at,
+        provider_id,
+        
+        providers!batches_provider_hospital_fk (
+          id,
+          name,
+          contact_name,
+          phone,
+          email
+        )
+      ),
+      hospital_department!units_department_hospital_fk (
+        id,
+        name
+      ) 
+`,
     )
     .eq("batch_id", batchId)
     .order("inventory_code", { ascending: true });

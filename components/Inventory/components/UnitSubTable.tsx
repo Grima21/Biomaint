@@ -1,22 +1,17 @@
 "use client";
 
+import type { EquipmentUnitDetails } from "../type";
 import { Eye, QrCode, CirclePlus } from "lucide-react";
 
-export interface EquipmentUnit {
-  id: string;
-  batch_id: string;
-  inventory_code: string;
-  serial_number: string | null;
-  floor: string | null;
-  location_area: string | null;
-  status: string;
-  next_calibration: string | null;
+interface UnitSubTableProps {
+  units: EquipmentUnitDetails[];
+  onSelectUnit: (unit: EquipmentUnitDetails) => void;
 }
 
-interface UnitSubTableProps {
-  units: EquipmentUnit[];
-}
-export default function UnitSubTable({ units }: UnitSubTableProps) {
+export default function UnitSubTable({
+  units,
+  onSelectUnit,
+}: UnitSubTableProps) {
   const changeStatus = (status: string) => {
     switch (status) {
       case "OPERATIONAL":
@@ -81,7 +76,10 @@ export default function UnitSubTable({ units }: UnitSubTableProps) {
               </td>
               <td className="pr-4 text-right text-xs">
                 <div className="flex justify-end gap-2">
-                  <button className="bg-blue-500 text-white px-2 py-1 rounded hover:bg-blue-600">
+                  <button
+                    onClick={() => onSelectUnit(unit)}
+                    className="bg-blue-500 text-white px-2 py-1 rounded hover:bg-blue-600"
+                  >
                     <Eye className="w-4 h-4" />
                   </button>
                   <button className="bg-green-500 text-white px-2 py-1 rounded hover:bg-green-600">

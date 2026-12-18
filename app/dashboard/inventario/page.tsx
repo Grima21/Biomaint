@@ -1,8 +1,8 @@
 "use client";
+
 import KpisInventory from "@/components/Inventory/kpisInventory";
 import InventoryToolBar from "@/components/Inventory/InventoryToolBar";
 import { FileSpreadsheetIcon, Plus } from "lucide-react";
-import { InventoryLot, mockInventory } from "@/lib/inventory/mockTableData";
 import { ChevronRight, Box } from "lucide-react";
 import { useEffect, useState } from "react";
 import Modal from "@/components/ui/Modal";
@@ -13,26 +13,38 @@ import {
   getInventoryStats,
   type InventoryStats,
 } from "@/components/Inventory/action";
-import UnitSubTable, {
-  EquipmentUnit,
-} from "@/components/Inventory/components/UnitSubTable";
+import UnitSubTable from "@/components/Inventory/components/UnitSubTable";
 import React from "react";
 import { Fragment } from "react";
+import EquipmentDetailModal from "@/components/Inventory/components/equipmentDetail/EquipmentDetailModal";
+import type {
+  EquipmentUnitDetails,
+  EquipmentBatchDetails,
+  InventoryLot,
+} from "@/components/Inventory/type";
 
 export default function Inventory() {
-  const [isOpen, setIsOpen] = useState(false);
-
-  const [inventoryLots, setInventoryLots] = useState<InventoryLot[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const priorityStyles = {
     Alto: "bg-destructive text-white",
     Medio: "bg-warning text-white",
     Bajo: "bg-success text-white",
   };
+
+  const [isOpen, setIsOpen] = useState(false);
+
+  const [inventoryLots, setInventoryLots] = useState<InventoryLot[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
   const [selectedBatch, setSelectedBatch] = useState<string | null>(null);
-  const [equipmentUnits, setEquipmentUnits] = useState<EquipmentUnit[]>([]);
+  const [equipmentUnits, setEquipmentUnits] = useState<EquipmentUnitDetails[]>(
+    [],
+  );
   const [isUnitsLoading, setIsUnitsLoading] = useState(false);
   const [inventoryStats, setInventoryStats] = useState<InventoryStats | null>(
+    null,
+  );
+
+  const [selectedUnit, setSelectedUnit] = useState<EquipmentUnitDetails | null>(
     null,
   );
 
@@ -88,6 +100,12 @@ export default function Inventory() {
     }
     initialLoad();
   }, []);
+
+  const selectedBatchData = selectedUnit
+    ? Array.isArray(selectedUnit.equipment_batches)
+      ? (selectedUnit.equipment_batches[0] ?? null)
+      : selectedUnit.equipment_batches
+    : null;
 
   return (
     <div className="p-density-lg">
@@ -226,7 +244,10 @@ export default function Inventory() {
                       {isUnitsLoading ? (
                         <p>Cargando unidades...</p>
                       ) : (
-                        <UnitSubTable units={equipmentUnits} />
+                        <UnitSubTable
+                          units={equipmentUnits}
+                          onSelectUnit={setSelectedUnit}
+                        />
                       )}
                     </td>
                   </tr>
@@ -246,6 +267,20 @@ export default function Inventory() {
           onClose={() => setIsOpen(false)}
           onSuccess={loadInventory}
         />
+      </Modal>
+
+      <Modal
+        isOpen={selectedUnit !== null}
+        onClose={() => setSelectedUnit(null)}
+        title="Detale del equipo"
+      >
+        {selectedUnit && (
+          <EquipmentDetailModal
+            unit={selectedUnit}
+            batch={selectedBatchData}
+            onClose={() => setSelectedUnit(null)}
+          />
+        )}
       </Modal>
     </div>
   );
